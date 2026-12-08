@@ -1,0 +1,10 @@
+{
+  "name": "verdade-ou-desafio",
+  "private": true,
+  "scripts": {
+    "build": "npm install --prefix client --include=dev && npm run build --prefix client && npm install --prefix server",
+    "start": "node server/index.js",
+    "dev:server": "node server/index.js",
+    "dev:client": "npm run dev --prefix client"
+  }
+}
