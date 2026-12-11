@@ -6,11 +6,10 @@ const LV = [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil'], [
 export default function AddItemModal({ onClose }) {
   const [type, setType] = useState('truth');
   const [text, setText] = useState('');
-  const [levels, setLevels] = useState(['facil']);
+  const [level, setLevel] = useState('facil'); // apenas um nível por vez
 
-  const toggle = (l) => setLevels((x) => (x.includes(l) ? x.filter((y) => y !== l) : [...x, l]));
-  const valid = text.trim().length >= 3 && levels.length > 0;
-  const send = () => socket.emit('addItem', { type, text, levels }, (res) => res?.ok && onClose());
+  const valid = text.trim().length >= 3;
+  const send = () => socket.emit('addItem', { type, text, levels: [level] }, (res) => res?.ok && onClose());
 
   return (
     <div className="overlay">
@@ -22,10 +21,12 @@ export default function AddItemModal({ onClose }) {
         </div>
         <textarea rows="3" maxLength={200} value={text} onChange={(e) => setText(e.target.value)}
           placeholder={type === 'truth' ? 'Escreva a pergunta…' : 'Escreva o desafio…'} />
-        <p className="muted">Aparecerá nos níveis:</p>
+        <p className="muted">Nível em que vai aparecer (escolha um):</p>
         <div className="row">
           {LV.map(([k, label]) => (
-            <label key={k}><input type="checkbox" checked={levels.includes(k)} onChange={() => toggle(k)} /> {label}</label>
+            <label key={k}>
+              <input type="checkbox" checked={level === k} onChange={() => setLevel(k)} /> {label}
+            </label>
           ))}
         </div>
         <div className="row">

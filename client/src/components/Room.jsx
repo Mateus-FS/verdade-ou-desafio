@@ -14,6 +14,9 @@ export default function Room({ session, onLeave }) {
   const [newName, setNewName] = useState('');
   const [hotOpen, setHotOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [editText, setEditText] = useState('');
+  const [left, setLeft] = useState(null); // segundos restantes para o jogador da vez
   const chatEnd = useRef(null);
 
   useEffect(() => {
@@ -42,7 +45,20 @@ export default function Room({ session, onLeave }) {
     };
   }, []);
 
-  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs]);
+  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs.length]);
+
+  // contador de inatividade: reinicia a cada mudança de fase
+  useEffect(() => {
+    const t = room?.turn;
+    if (!t || !t.idleMs || room.phase === 'spinning' || room.phase === 'lobby') {
+      setLeft(null);
+      return;
+    }
+    let s = Math.ceil(t.idleMs / 1000);
+    setLeft(s);
+    const i = setInterval(() => { s -= 1; setLeft(Math.max(s, 0)); }, 1000);
+    return () => clearInterval(i);
+  }, [room?.phase, room?.turn?.nonce]);
 
   if (!room) return <div className="page"><p>Entrando na sala…</p></div>;
 
@@ -66,7 +82,15 @@ export default function Room({ session, onLeave }) {
   const leave = () => { socket.emit('leaveRoom'); onLeave(''); };
   const send = (e) => { e.preventDefault(); if (text.trim()) socket.emit('sendChat', text); setText(''); };
 
+  const startEdit = (m) => { setEditingId(m.id); setEditText(m.text); };
+  const saveEdit = (e) => {
+    e.preventDefault();
+    if (editText.trim()) socket.emit('editChat', { id: editingId, text: editText });
+    setEditingId(null);
+  };
+
   const pickList = room.items.filter((i) => i.type === (turn?.choice === 'truth' ? 'truth' : 'dare'));
+  const inTurn = ['choosing', 'picking', 'answering'].includes(room.phase);
 
   return (
     <div className="page room">
@@ -92,6 +116,7 @@ export default function Room({ session, onLeave }) {
             <Wheel players={room.players} turn={turn} phase={room.phase} />
             {room.phase === 'spinning' && <p>Sorteando…</p>}
             {room.phase !== 'spinning' && turn && <p><b>{nameOf(turn.askerId)}</b> → <b>{nameOf(turn.targetId)}</b></p>}
+            {inTurn && left !== null && <p className="timer">⏳ {left}s</p>}
 
             {room.phase === 'choosing' && (amTarget ? (
               <div className="row">
@@ -115,7 +140,14 @@ export default function Room({ session, onLeave }) {
                   <small>{turn.item.type === 'truth' ? 'VERDADE' : 'DESAFIO'} para {nameOf(turn.targetId)}</small>
                   <p>{turn.item.text}</p>
                 </div>
-                {amAsker && <button className="primary" onClick={() => socket.emit('done')}>Concluído → próxima rodada</button>}
+                {amAsker && (
+                  <div className="row">
+                    <button onClick={() => socket.emit('rechoose')}>
+                      🔄 Trocar {turn.item.type === 'truth' ? 'pergunta' : 'desafio'}
+                    </button>
+                    <button className="primary" onClick={() => socket.emit('done')}>Concluído → próxima rodada</button>
+                  </div>
+                )}
               </>
             )}
           </>
@@ -156,8 +188,26 @@ export default function Room({ session, onLeave }) {
       <section className="card chat">
         <h3>Chat</h3>
         <div className="msgs">
-          {msgs.map((m, i) => (
-            <div key={i} className={m.system ? 'sys' : ''}>{m.system ? m.text : <><b>{m.from}:</b> {m.text}</>}</div>
+          {msgs.map((m) => (
+            <div key={m.id} className={m.system ? 'sys' : 'msg'}>
+              {m.system ? m.text : editingId === m.id ? (
+                <form className="row" onSubmit={saveEdit}>
+                  <input value={editText} maxLength={300} autoFocus onChange={(e) => setEditText(e.target.value)} />
+                  <button>Salvar</button>
+                  <button type="button" onClick={() => setEditingId(null)}>Cancelar</button>
+                </form>
+              ) : (
+                <>
+                  <b>{m.from}:</b> {m.text} {m.edited && <small className="muted">(editada)</small>}
+                  {m.authorId === playerId && (
+                    <button className="mini" title="Editar" onClick={() => startEdit(m)}>✏️</button>
+                  )}
+                  {(m.authorId === playerId || isOwner) && (
+                    <button className="mini" title="Excluir" onClick={() => socket.emit('deleteChat', m.id)}>🗑️</button>
+                  )}
+                </>
+              )}
+            </div>
           ))}
           <div ref={chatEnd} />
         </div>
