@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { socket } from '../socket.js';
 
-const LV = [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil'], ['hot', 'HOT']];
-
-export default function AddItemModal({ onClose }) {
-  const [type, setType] = useState('truth');
+// levelLabel vem da sala e se atualiza ao vivo se o dono mudar o nível
+export default function AddItemModal({ onClose, levelLabel, defaultType }) {
+  const [type, setType] = useState(defaultType);
   const [text, setText] = useState('');
-  const [level, setLevel] = useState('facil'); // apenas um nível por vez
 
   const valid = text.trim().length >= 3;
-  const send = () => socket.emit('addItem', { type, text, levels: [level] }, (res) => res?.ok && onClose());
+  const send = () => socket.emit('addItem', { type, text }, (res) => res?.ok && onClose());
 
   return (
     <div className="overlay">
@@ -21,14 +19,9 @@ export default function AddItemModal({ onClose }) {
         </div>
         <textarea rows="3" maxLength={200} value={text} onChange={(e) => setText(e.target.value)}
           placeholder={type === 'truth' ? 'Escreva a pergunta…' : 'Escreva o desafio…'} />
-        <p className="muted">Nível em que vai aparecer (escolha um):</p>
-        <div className="row">
-          {LV.map(([k, label]) => (
-            <label key={k}>
-              <input type="checkbox" checked={level === k} onChange={() => setLevel(k)} /> {label}
-            </label>
-          ))}
-        </div>
+        <p className="muted">
+          Será adicionado ao nível atual da sala: <b>{levelLabel}</b>
+        </p>
         <div className="row">
           <button onClick={onClose}>Cancelar</button>
           <button className="primary" disabled={!valid} onClick={send}>Adicionar</button>

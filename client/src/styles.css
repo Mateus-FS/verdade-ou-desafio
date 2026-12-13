@@ -31,4 +31,4 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .msg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; }
 .mini { padding: 2px 6px; font-size: .75rem; background: transparent; opacity: .6; }
 .mini:hover { opacity: 1; }
-.timer { color: #ffd166; font-weight: bold; margin: 0; }
+/*.timer { color: #ffd166; font-weight: bold; margin: 0; }*/

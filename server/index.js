@@ -14,8 +14,6 @@ const LEVEL_NAMES = { facil: 'Fácil', medio: 'Médio', dificil: 'Difícil', hot
 const MIN_PLAYERS = 3;
 const MAX_PLAYERS = 12;
 const GRACE_MS = 30000; // tempo para o jogador reconectar antes de ser removido
-// tempo máximo que o jogador responsável pode ficar parado em cada fase
-const IDLE_MS = { choosing: 45000, picking: 60000, answering: 120000 };
 
 const clean = (s, max) => String(s || '').trim().slice(0, max);
 const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -52,33 +50,14 @@ function pickTurn(room) {
   return { askerId: asker.id, targetId: target.id, choice: null, item: null, nonce: Date.now() };
 }
 
-// Se quem deve agir ficar parado, sorteia de novo
-function armIdle(room) {
-  clearTimeout(room.idleTimer);
-  const ms = IDLE_MS[room.phase];
-  if (!ms || !room.turn) return;
-  const phase = room.phase;
-  const nonce = room.turn.nonce;
-  room.turn.idleMs = ms; // o cliente usa isso para mostrar o contador
-  room.idleTimer = setTimeout(() => {
-    if (room.phase !== phase || !room.turn || room.turn.nonce !== nonce) return;
-    const who = phase === 'choosing' ? room.turn.targetId : room.turn.askerId;
-    const p = room.players.find((x) => x.id === who);
-    say(room, `${p ? p.name : 'Alguém'} ficou inativo. Sorteando novamente…`);
-    spin(room);
-  }, ms);
-}
-
 function spin(room) {
   clearTimeout(room.spinTimer);
-  clearTimeout(room.idleTimer);
   room.turn = pickTurn(room);
   room.phase = 'spinning';
   broadcast(room);
   room.spinTimer = setTimeout(() => {
     if (room.phase === 'spinning') {
       room.phase = 'choosing';
-      armIdle(room);
       broadcast(room);
     }
   }, 4000);
@@ -96,7 +75,6 @@ function transferOwner(room) {
 function onMembershipChange(room, leftId) {
   if (room.players.length === 0) {
     clearTimeout(room.spinTimer);
-    clearTimeout(room.idleTimer);
     rooms.delete(room.id);
     return;
   }
@@ -106,7 +84,6 @@ function onMembershipChange(room, leftId) {
     const online = room.players.filter((p) => p.connected).length;
     if (online < MIN_PLAYERS) {
       clearTimeout(room.spinTimer);
-      clearTimeout(room.idleTimer);
       room.phase = 'lobby'; room.turn = null;
       say(room, 'Jogadores insuficientes. Voltando ao lobby.');
     } else if (room.turn && (room.turn.askerId === leftId || room.turn.targetId === leftId)) {
@@ -151,7 +128,7 @@ io.on('connection', (socket) => {
       id, name: clean(roomName, 30) || `Sala ${id}`, ownerId: playerId,
       isPrivate: !!isPrivate, password: isPrivate ? pass : '',
       level: 'facil', phase: 'lobby', turn: null,
-      players: [], custom: [], chat: [], banned: new Set(), spinTimer: null, idleTimer: null,
+      players: [], custom: [], chat: [], banned: new Set(), spinTimer: null,
     });
     setTimeout(() => { const r = rooms.get(id); if (r && !r.players.length) rooms.delete(id); }, 60000);
     cb({ ok: true, roomId: id });
@@ -264,7 +241,6 @@ io.on('connection', (socket) => {
     const { room, isOwner } = ctx(socket);
     if (!room || !isOwner) return;
     clearTimeout(room.spinTimer);
-    clearTimeout(room.idleTimer);
     room.phase = 'lobby'; room.turn = null;
     broadcast(room);
   });
@@ -276,7 +252,6 @@ io.on('connection', (socket) => {
     if (player.id !== room.turn.targetId || !['truth', 'dare'].includes(choice)) return;
     room.turn.choice = choice;
     room.phase = 'picking';
-    armIdle(room);
     broadcast(room);
   });
 
@@ -287,7 +262,6 @@ io.on('connection', (socket) => {
     if (!item) return;
     room.turn.item = { type: item.type, text: item.text };
     room.phase = 'answering';
-    armIdle(room);
     broadcast(room);
   });
 
@@ -298,8 +272,16 @@ io.on('connection', (socket) => {
     room.turn.item = null;
     room.phase = 'picking';
     say(room, `${player.name} escolheu trocar ${room.turn.choice === 'truth' ? 'a pergunta' : 'o desafio'}.`);
-    armIdle(room);
     broadcast(room);
+  });
+
+  // passar a vez: quem participa da rodada pode pedir um novo sorteio
+  socket.on('skipTurn', () => {
+    const { room, player } = ctx(socket);
+    if (!room || !player || !['choosing', 'picking', 'answering'].includes(room.phase)) return;
+    if (player.id !== room.turn.askerId && player.id !== room.turn.targetId) return;
+    say(room, `${player.name} passou a vez. Sorteando novamente…`);
+    spin(room);
   });
 
   socket.on('done', () => {
@@ -308,17 +290,17 @@ io.on('connection', (socket) => {
     spin(room);
   });
 
-  socket.on('addItem', ({ type, text, levels }, cb) => {
+  // o item entra sempre no nível ATUAL da sala (lido no instante em que chega ao servidor),
+  // então se o dono mudar o nível durante a partida, os próximos itens já vão para o novo nível
+  socket.on('addItem', ({ type, text }, cb) => {
     const { room, player } = ctx(socket);
     const txt = clean(text, 200);
-    // apenas um nível por item
-    const lv = (Array.isArray(levels) ? levels : []).filter((l) => LEVELS.includes(l)).slice(0, 1);
-    if (!room || !player || !['truth', 'dare'].includes(type) || txt.length < 3 || !lv.length) {
+    if (!room || !player || !['truth', 'dare'].includes(type) || txt.length < 3) {
       return cb && cb({ ok: false });
     }
-    room.custom.push({ id: 'c' + uid(), type, text: txt, levels: lv });
-    say(room, `${player.name} adicionou ${type === 'truth' ? 'uma verdade' : 'um desafio'}.`);
-    broadcast(room);
+    room.custom.push({ id: 'c' + uid(), type, text: txt, levels: [room.level] });
+    say(room, `${player.name} adicionou ${type === 'truth' ? 'uma verdade' : 'um desafio'} ao nível ${LEVEL_NAMES[room.level]}.`);
+    broadcast(room); // todos recebem a lista nova na hora
     cb && cb({ ok: true });
   });
 });
