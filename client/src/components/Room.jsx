@@ -16,7 +16,6 @@ export default function Room({ session, onLeave }) {
   const [addOpen, setAddOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editText, setEditText] = useState('');
-  const [left, setLeft] = useState(null); // segundos restantes para o jogador da vez
   const chatEnd = useRef(null);
 
   useEffect(() => {
@@ -47,19 +46,6 @@ export default function Room({ session, onLeave }) {
 
   useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs.length]);
 
-  // contador de inatividade: reinicia a cada mudança de fase
-  useEffect(() => {
-    const t = room?.turn;
-    if (!t || !t.idleMs || room.phase === 'spinning' || room.phase === 'lobby') {
-      setLeft(null);
-      return;
-    }
-    let s = Math.ceil(t.idleMs / 1000);
-    setLeft(s);
-    const i = setInterval(() => { s -= 1; setLeft(Math.max(s, 0)); }, 1000);
-    return () => clearInterval(i);
-  }, [room?.phase, room?.turn?.nonce]);
-
   if (!room) return <div className="page"><p>Entrando na sala…</p></div>;
 
   const isOwner = room.ownerId === playerId;
@@ -68,6 +54,7 @@ export default function Room({ session, onLeave }) {
   const amAsker = turn?.askerId === playerId;
   const amTarget = turn?.targetId === playerId;
   const online = room.players.filter((p) => p.connected).length;
+  const levelLabel = LEVELS.find((l) => l[0] === room.level)[1];
 
   const changeLevel = (l) => {
     if (l === room.level) return;
@@ -91,13 +78,15 @@ export default function Room({ session, onLeave }) {
 
   const pickList = room.items.filter((i) => i.type === (turn?.choice === 'truth' ? 'truth' : 'dare'));
   const inTurn = ['choosing', 'picking', 'answering'].includes(room.phase);
+  // se estamos escolhendo um item, o modal já abre no tipo certo (verdade ou desafio)
+  const defaultType = room.phase === 'picking' && turn?.choice ? turn.choice : 'truth';
 
   return (
     <div className="page room">
       <header className="row between">
         <div>
           <h2>{room.name} {room.isPrivate && '🔒'}</h2>
-          <small className="muted">Código: <b>{room.id}</b> · Nível: <b>{LEVELS.find((l) => l[0] === room.level)[1]}</b></small>
+          <small className="muted">Código: <b>{room.id}</b> · Nível: <b>{levelLabel}</b></small>
         </div>
         <button onClick={leave}>Sair</button>
       </header>
@@ -116,7 +105,6 @@ export default function Room({ session, onLeave }) {
             <Wheel players={room.players} turn={turn} phase={room.phase} />
             {room.phase === 'spinning' && <p>Sorteando…</p>}
             {room.phase !== 'spinning' && turn && <p><b>{nameOf(turn.askerId)}</b> → <b>{nameOf(turn.targetId)}</b></p>}
-            {inTurn && left !== null && <p className="timer">⏳ {left}s</p>}
 
             {room.phase === 'choosing' && (amTarget ? (
               <div className="row">
@@ -149,6 +137,10 @@ export default function Room({ session, onLeave }) {
                   </div>
                 )}
               </>
+            )}
+
+            {inTurn && (amAsker || amTarget) && (
+              <button onClick={() => socket.emit('skipTurn')}>⏭️ Passar a vez</button>
             )}
           </>
         )}
@@ -218,7 +210,13 @@ export default function Room({ session, onLeave }) {
       </section>
 
       {hotOpen && <HotWarning onCancel={() => setHotOpen(false)} onConfirm={confirmHot} />}
-      {addOpen && <AddItemModal onClose={() => setAddOpen(false)} />}
+      {addOpen && (
+        <AddItemModal
+          onClose={() => setAddOpen(false)}
+          levelLabel={levelLabel}
+          defaultType={defaultType}
+        />
+      )}
     </div>
   );
 }
