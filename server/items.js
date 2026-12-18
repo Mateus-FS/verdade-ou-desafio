@@ -7,9 +7,13 @@ const DEFAULT_ITEMS = [
   t('Qual foi seu maior mico em público?', 'facil'),
   t('Qual é a sua comida favorita no mundo?', 'facil'),
   t('Qual é o seu maior medo bobo?', 'facil'),
+  t('Qual foi a coisa mais estranha que você já comeu?', 'facil'),
+  t('Qual foi a última vez que você chorou e por quê?', 'facil'),
+  t('É pavê ou para comer?', 'facil'),
   // Desafios
   d('Imite um animal por 15 segundos.', 'facil'),
   d('Fale uma frase inteira sem usar a letra "a".', 'facil'),
+  d('Descreva seu(a) melhor amigo(a) em 20 segundos.', 'facil'),
   d('Mande um emoji aleatório para o último contato do WhatsApp.', 'facil'),
 
   // ===================== MÉDIO =====================
@@ -17,9 +21,13 @@ const DEFAULT_ITEMS = [
   t('Qual foi a maior mentira que você já contou?', 'medio'),
   t('Quem do grupo seria o pior colega de casa?', 'medio'),
   t('Qual mensagem você já se arrependeu de enviar?', 'medio'),
+  t('Nunca mais comer arroz ou nunca mais comer feijão?', 'medio'),
+  t('Qual foi a coisa mais estranha que você já fez por dinheiro?', 'medio'),
   t('O que te faz corar na hora?', 'medio'),
   // Desafios
   d('Deixe o grupo escolher sua foto de perfil por 10 minutos.', 'medio'),
+  d('Deixe a pessoa à sua esquerda escolher seu papel de parede até o final do dia.', 'medio'),
+  d('Mande uma foto da primeira coisa que está na sua frente.','medio'),
   d('Cante o refrão da última música que você ouviu.', 'medio'),
   d('Fale com outro sotaque nas próximas 3 rodadas.', 'medio'),
 
@@ -28,11 +36,31 @@ const DEFAULT_ITEMS = [
   t('Qual foi a coisa mais vergonhosa que você já fez por alguém?', 'dificil'),
   t('Qual segredo você nunca contou para este grupo?', 'dificil'),
   t('Já deu um fora em alguém de forma cruel? Conte.', 'dificil'),
+  t('Qual o lugar mais inusitado onde você já beijou alguém ou sonharia em beijar?','dificil'),
+  t('Qual foi a maior mentira que você já contou para alguém que gosta?', 'dificil'),
+  t('Qual foi a coisa mais ousada que você já fez num encontro?', 'dificil'),
+  t('O que te faz corar na hora?', 'dificil'),
   // Desafios
   d('Conte uma história constrangedora sem pausar por 30 segundos.', 'dificil'),
   d('Ligue para alguém e cante parabéns sem motivo.', 'dificil'),
+  d('Deixe alguém escolher uma palavra (simples) e você deve repiti-la de três jeitos diferentes: inocente, sensual, autoritário.','dificil'),
   d('Faça uma declaração dramática para a pessoa à sua esquerda.', 'dificil'),
 
+  t('Você prefere fazer oral ou que alguém faça com você?', 'hot'),
+  t('Qual seu limite absoluto? (O que você não faria nunca na cama)', 'hot'),
+  t('Qual a coisa mais ousada que você já fez no ato?', 'hot'),
+  t('Qual a fantasia sexual que você mais quer realizar?', 'hot'),
+  t('Se você tivesse que dar uma nota de 1 a 10 para seu desempenho sexual, qual seria?', 'hot'),
+  t('O que de dá mais prezer na cama?', 'hot'),
+  t('Transar com a pessoa à sua direita ou nunca mais transar?','hot'),
+  t('Qual é a duração ideal para o sexo para você (incluindo as preliminares)?','hot'),
+  t('Existe algo que você gostaria de experimentar sexualmente, mas nunca teve coragem de pedir?','hot'),
+  t('Qual o jeito mais inédito que você faria seu parceiro(a) gozar?', 'hot'),
+  t('Diga um medo que você tem na hora H.','hot'),
+  d('Diga a coisa mais safada para alguém do grupo da sua escolha.', 'hot'),
+  d('Mande uma mensagem flertando para alguém (o grupo escolhe o texto).', 'hot'),
+  d('Faça uma declaração sexual para a pessoa à sua esquerda.', 'hot'),
+  d('Deixe alguém do grupo escolher um papel de parede sexual para você por 10 minutos.', 'hot'),
   // ===================== HOT =====================
   // Verdades
   t('Qual foi seu melhor beijo e por quê?', 'hot'),
